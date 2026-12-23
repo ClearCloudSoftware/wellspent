@@ -28,7 +28,7 @@ Run this in the terminal, from any folder:
 agent-stats
 ```
 
-It updates your history first, then opens the report in your browser. At the top are your totals across all months, followed by one month at a time. The report starts with all agents together, and a switch shows only one of them.
+It updates your history first, then opens the report in your browser. At the top are your totals across all months. Click one of them to choose what the grid below shows: a row for every project, a column for every month, and a stronger orange where you used more. Click a month to see its numbers. The report starts with all agents together, and a switch shows only one of them.
 
 ## Other commands
 

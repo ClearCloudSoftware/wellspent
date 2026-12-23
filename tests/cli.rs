@@ -96,3 +96,41 @@ fn a_damaged_history_is_reported_and_left_alone() {
     assert!(String::from_utf8_lossy(&output.stderr).contains("history.json"));
     assert_eq!(fs::read_to_string(&history).unwrap(), "not json");
 }
+
+/// Runs the report's own script without a browser. Returns the page it builds after the given choices.
+fn shown(home: &Path, choices: &str) -> String {
+    let report = fs::read_to_string(home.join("Library/Caches/agent-stats/report.html")).unwrap();
+    let script = report.split_once("<script>").unwrap().1.split_once("</script>").unwrap().0;
+    let browser = "const parts = {}, document = {
+        getElementById: (id) => parts[id] ??= { querySelector: () => ({}) }, addEventListener() {} };";
+    let ask = format!("Object.assign(state, {choices}); draw(); Object.values(parts).map((p) => p.innerHTML).join('')");
+    let output = Command::new("/usr/bin/osascript")
+        .args(["-l", "JavaScript", "-e", &format!("{browser}\n{script}\n{ask}")])
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    String::from_utf8(output.stdout).unwrap()
+}
+
+#[test]
+fn the_report_adds_up_and_reaches_old_months() {
+    let home = home("report");
+    for i in 0..11 {
+        let old = REPLY.replace("\"s1\"", &format!("\"s1{i}\"")).replace("\"r1\"", &format!("\"r1{i}\""));
+        let old = old.replace("\"m1\"", &format!("\"m1{i}\"")).replace("/nowhere/app", &format!("/nowhere/<u>{i}"));
+        fs::write(home.join(format!(".claude/projects/p/old{i}.jsonl")), old.replace("2026-11", "2025-03")).unwrap();
+    }
+    add_opencode(&home);
+    assert!(update(&home).status.success());
+
+    let page = shown(&home, "{}");
+    assert!(page.contains("<strong>$241</strong>") && page.contains("March 2025, $220"), "{page}");
+    assert!(
+        page.contains("4 other projects") && !page.contains(">0</div>"),
+        "a month without usage has no number: {page}"
+    );
+    assert!(page.contains("&#60;u&#62;1") && !page.contains("<u>"), "{page}");
+
+    let page = shown(&home, "{ view: '2', month: '2026-11', measure: 'tokens' }");
+    assert!(page.contains("<b>7</b> tokens") && page.contains("March 2025, 0"), "{page}");
+}
