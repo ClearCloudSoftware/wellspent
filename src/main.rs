@@ -1,9 +1,12 @@
 //! Monthly usage statistics for coding agents.
 
+mod claude_code;
 mod extract;
 mod history;
+mod opencode;
 mod prices;
 
+use extract::Found;
 use history::History;
 use jiff::{ZonedDateTime, tz::TimeZone};
 use serde_json::{Value, json};
@@ -17,12 +20,17 @@ use std::{
 };
 
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
+type Reader = fn(&Path) -> Result<Option<Found>>;
 
 const USAGE: &str = "\
 agent-stats            update the history and open the report
 agent-stats update     update the history and the report without opening it
 agent-stats daily on   update every day in the background
 agent-stats daily off  stop updating in the background";
+
+/// What each agent is called in the history and in the report, and what reads its sessions.
+const AGENTS: [(&str, &str, Reader); 2] =
+    [("claude-code", "Claude Code", claude_code::read), ("opencode", "OpenCode", opencode::read)];
 
 /// The name of the background job.
 const JOB: &str = "agent-stats.daily";
@@ -56,27 +64,56 @@ fn home() -> Result<PathBuf> {
 /// Brings the history up to date and writes a fresh report. Returns the report's path.
 fn update() -> Result<PathBuf> {
     let home = home()?;
-    let claude = home.join(".claude");
+    let zone = TimeZone::system();
     let file = home.join("Library/Application Support/agent-stats/history.json");
     let mut history = History::load(&file)?;
 
-    let agent = history.agents.entry("claude-code".to_string()).or_default();
-    let transcripts = claude.join("projects");
-    let found = extract::extract(&transcripts, &agent.folders, &TimeZone::system())
-        .map_err(|error| format!("cannot read {}: {error}", transcripts.display()))?;
-    agent.merge(found.months);
-    agent.folders = found.folders;
+    let mut all = Found::default();
+    let mut problems = Vec::new();
+    for (key, name, read) in AGENTS {
+        match read(&home) {
+            Ok(Some(found)) => {
+                if found.unreadable > 0 {
+                    problems.push(format!(
+                        "Some records of {name} could not be read ({}), so usage may be missing. \
+                         {name} may have changed its format.",
+                        found.unreadable
+                    ));
+                }
+                found.find_projects(&mut history.folders);
+                let months = found.summarize(&history.folders, &zone);
+                history.agents.entry(key.to_string()).or_default().merge(months);
+                all.absorb(found);
+            }
+            Ok(None) => {}
+            Err(error) => {
+                problems.push(format!("{name} could not be read, so its numbers are not up to date: {error}"));
+            }
+        }
+    }
+    history.merge_hours(all.summarize(&history.folders, &zone));
+    problems.iter().for_each(|problem| eprintln!("agent-stats: {problem}"));
+
+    let mut views = Vec::new();
+    for (key, name, _) in AGENTS {
+        if let Some(agent) = history.agents.get(key).filter(|agent| !agent.months.is_empty()) {
+            views.push(json!({"name": name, "months": agent.months}));
+        }
+    }
+    match views.len() {
+        0 => return Err("no sessions of Claude Code or OpenCode were found on this Mac".into()),
+        1 => {}
+        _ => views.insert(0, json!({"name": "All agents", "months": history.together()})),
+    }
+    history.save(&file)?;
+    let claude = home.join(".claude");
     let data = json!({
-        "months": agent.months,
+        "views": views,
         "home": home,
         "updated": ZonedDateTime::now().strftime("%Y-%m-%d %H:%M").to_string(),
-        "keepDays": transcript_days(&claude),
-        "unreadable": found.unreadable,
+        "keepDays": claude.join("projects").exists().then(|| transcript_days(&claude)),
+        "problems": problems,
     });
-    history.save(&file)?;
-    if found.unreadable > 0 {
-        eprintln!("agent-stats: unreadable transcript lines: {}", found.unreadable);
-    }
 
     let report = home.join("Library/Caches/agent-stats/report.html");
     fs::create_dir_all(home.join("Library/Caches/agent-stats"))?;

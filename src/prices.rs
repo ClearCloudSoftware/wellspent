@@ -1,6 +1,6 @@
 //! What tokens cost at Anthropic's API list prices.
 
-use crate::extract::Usage;
+use crate::claude_code::Usage;
 
 /// Dollars per million tokens: input, cache reads, output.
 ///

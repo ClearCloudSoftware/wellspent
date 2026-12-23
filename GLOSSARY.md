@@ -45,7 +45,7 @@ The git repository a session started in, with its worktrees and subfolders merge
 _Avoid_: Repo, workspace, directory
 
 **Active hours**:
-Time in which at least one session was working, counted once however many ran together. Pauses longer than 15 minutes don't count. Projects follow the same rule separately, so they can add up to more than the month.
+Time in which at least one session was working, counted once however many ran together. Pauses longer than 15 minutes don't count. Projects and agents follow the same rule separately, so they can add up to more than the month.
 _Avoid_: Time spent, session hours
 
 **Token usage**:
@@ -57,5 +57,5 @@ Tokens of earlier context that a model read again. Always shown apart from token
 _Avoid_: Cached tokens
 
 **Estimated cost**:
-What the tokens would cost at the API list price on the day of use. It is not what a subscription costs.
+What the tokens would cost at the API list price on the day of use. It is not what a subscription costs. Models that run on your own computer cost nothing.
 _Avoid_: Spend, bill

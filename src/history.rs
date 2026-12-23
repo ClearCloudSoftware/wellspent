@@ -49,13 +49,24 @@ pub struct Month {
 #[derive(Serialize, Deserialize, Default, Debug, PartialEq)]
 pub struct Agent {
     pub months: BTreeMap<String, Month>,
-    /// The project each folder belongs to, remembered for when the folder is gone.
-    pub folders: BTreeMap<String, String>,
+}
+
+/// The active hours of all agents together in one month.
+#[derive(Serialize, Deserialize, Default, Debug, PartialEq)]
+pub struct Hours {
+    pub total: f64,
+    pub projects: BTreeMap<String, f64>,
 }
 
 #[derive(Serialize, Deserialize, Default, Debug, PartialEq)]
 pub struct History {
     pub agents: BTreeMap<String, Agent>,
+    /// Unlike the other totals, these can't be added up from the agents, because agents can run at the same time.
+    #[serde(default)]
+    pub active_hours: BTreeMap<String, Hours>,
+    /// The project each folder belongs to, remembered for when the folder is gone.
+    #[serde(default)]
+    pub folders: BTreeMap<String, String>,
 }
 
 impl Agent {
@@ -75,6 +86,45 @@ impl Agent {
 }
 
 impl History {
+    /// Takes over the active hours of all agents together, except for months that have lost transcripts since.
+    pub fn merge_hours(&mut self, months: BTreeMap<String, Month>) {
+        for (name, Month { total, projects, .. }) in months {
+            let kept = self.active_hours.entry(name).or_default();
+            if total.active_hours >= kept.total {
+                let projects = projects.into_iter().map(|(path, totals)| (path, totals.active_hours)).collect();
+                *kept = Hours { total: total.active_hours, projects };
+            }
+        }
+    }
+
+    /// The months of all agents together.
+    pub fn together(&self) -> BTreeMap<String, Month> {
+        let mut months: BTreeMap<String, Month> = BTreeMap::new();
+        for (name, month) in self.agents.values().flat_map(|agent| &agent.months) {
+            let sum = months.entry(name.clone()).or_default();
+            if sum.first_day.is_empty() || month.first_day < sum.first_day {
+                sum.first_day = month.first_day.clone();
+            }
+            sum.total.add(&month.total);
+            for (path, totals) in &month.projects {
+                sum.projects.entry(path.clone()).or_default().add(totals);
+            }
+            for (model, calls) in &month.unpriced {
+                *sum.unpriced.entry(model.clone()).or_default() += calls;
+            }
+        }
+        for (name, hours) in &self.active_hours {
+            let Some(month) = months.get_mut(name) else { continue };
+            month.total.active_hours = hours.total;
+            for (path, hours) in &hours.projects {
+                if let Some(totals) = month.projects.get_mut(path) {
+                    totals.active_hours = *hours;
+                }
+            }
+        }
+        months
+    }
+
     /// Reads the history. A missing file is a fresh start, but an unreadable one is an error, so that it is
     /// never silently replaced by an empty history.
     pub fn load(path: &Path) -> Result<History, Box<dyn Error>> {
@@ -118,7 +168,7 @@ mod tests {
 
     #[test]
     fn a_month_that_lost_transcripts_stays_as_it_was() {
-        let mut agent = Agent { months: month(100, 50.0), ..Agent::default() };
+        let mut agent = Agent { months: month(100, 50.0) };
         agent.merge(month(99, 49.0));
         assert_eq!(agent.months["2026-10"].total.cost, 50.0);
         agent.merge(BTreeMap::new());
@@ -127,18 +177,69 @@ mod tests {
 
     #[test]
     fn a_complete_month_is_replaced_so_new_usage_and_corrected_prices_arrive() {
-        let mut agent = Agent { months: month(100, 50.0), ..Agent::default() };
+        let mut agent = Agent { months: month(100, 50.0) };
         agent.merge(month(100, 60.0));
         assert_eq!(agent.months["2026-10"].total.cost, 60.0);
         agent.merge(month(101, 61.0));
         assert_eq!(agent.months["2026-10"].total.cost, 61.0);
     }
 
+    fn used(first_day: &str, tokens: u64, hours: f64, project: &str) -> BTreeMap<String, Month> {
+        let total = Totals { responses: 1, tokens, cache_reads: 5, cost: 1.5, sessions: 2, active_hours: hours };
+        let projects = BTreeMap::from([(project.to_string(), total.clone()), ("/shared".to_string(), total.clone())]);
+        let unpriced = BTreeMap::from([("qwen".to_string(), 3)]);
+        BTreeMap::from([("2026-10".to_string(), Month { first_day: first_day.to_string(), total, projects, unpriced })])
+    }
+
+    #[test]
+    fn all_agents_together_add_up_except_for_their_active_hours() {
+        let agents = [("a", used("2026-10-09", 10, 4.0, "/a")), ("b", used("2026-10-02", 30, 3.0, "/b"))];
+        let agents = agents.map(|(name, months)| (name.to_string(), Agent { months }));
+        let mut history = History { agents: agents.into(), ..History::default() };
+        let mut hours = used("", 0, 5.0, "/a");
+        hours
+            .get_mut("2026-10")
+            .unwrap()
+            .projects
+            .insert("/b".to_string(), Totals { active_hours: 3.0, ..Totals::default() });
+        history.merge_hours(hours);
+
+        let month = &history.together()["2026-10"];
+        assert_eq!(month.first_day, "2026-10-02");
+        assert_eq!(
+            month.total,
+            Totals { responses: 2, tokens: 40, cache_reads: 10, cost: 3.0, sessions: 4, active_hours: 5.0 }
+        );
+        assert_eq!((month.projects["/shared"].tokens, month.projects["/shared"].active_hours), (40, 5.0));
+        assert_eq!((month.projects["/b"].tokens, month.projects["/b"].active_hours), (30, 3.0));
+        assert_eq!(month.unpriced["qwen"], 6);
+    }
+
+    #[test]
+    fn hours_of_all_agents_stay_as_they_were_once_transcripts_are_gone() {
+        let mut history = History::default();
+        history.merge_hours(used("", 0, 5.0, "/a"));
+        history.merge_hours(used("", 0, 2.0, "/a"));
+        assert_eq!(history.active_hours["2026-10"].total, 5.0);
+        history.merge_hours(used("", 0, 6.0, "/b"));
+        assert_eq!(history.active_hours["2026-10"].total, 6.0);
+        assert_eq!(history.active_hours["2026-10"].projects["/b"], 6.0);
+    }
+
+    #[test]
+    fn reads_a_history_written_before_there_were_several_agents() {
+        let path = crate::extract::tests::folder("older").join("history.json");
+        let older = r#"{"agents": {"claude-code": {"months": {}, "folders": {"/a/b": "/a"}}}}"#;
+        fs::write(&path, older).unwrap();
+        assert!(History::load(&path).unwrap().agents.contains_key("claude-code"));
+    }
+
     #[test]
     fn saving_keeps_the_version_before_it() {
         let path = crate::extract::tests::folder("saving").join("deep/history.json");
         let history = |cost| History {
-            agents: BTreeMap::from([("claude-code".to_string(), Agent { months: month(1, cost), ..Agent::default() })]),
+            agents: BTreeMap::from([("claude-code".to_string(), Agent { months: month(1, cost) })]),
+            ..History::default()
         };
         history(1.0).save(&path).unwrap();
         history(2.0).save(&path).unwrap();

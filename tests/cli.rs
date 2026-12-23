@@ -39,6 +39,52 @@ fn history_outlives_the_transcripts() {
     assert!(page.contains("/nowhere/app"));
 }
 
+/// Adds an OpenCode database with one reply, a minute after the one in Claude Code.
+fn add_opencode(home: &Path) -> PathBuf {
+    let database = home.join(".local/share/opencode/opencode.db");
+    fs::create_dir_all(database.parent().unwrap()).unwrap();
+    let sql = r#"create table project (id, worktree);
+        create table session (id, project_id, parent_id, directory, time_created);
+        create table message (id, session_id, time_created, time_updated, data);
+        create table part (id, message_id, session_id, time_created, time_updated, data);
+        insert into session values ('s2', 'global', null, '/nowhere/app', 1793700060000);
+        insert into message values ('m2', 's2', 1793700060000, 1793700060000,
+            '{"role":"assistant","modelID":"glm","cost":0.5,"tokens":{"input":7,"output":0,"reasoning":0,"cache":{"write":0,"read":0}}}');"#;
+    assert!(Command::new("/usr/bin/sqlite3").arg(&database).arg(sql).status().unwrap().success());
+    database
+}
+
+#[test]
+fn a_problem_with_one_agent_does_not_stop_the_others() {
+    let home = home("problem");
+    let database = add_opencode(&home);
+    let history = || fs::read_to_string(home.join("Library/Application Support/agent-stats/history.json")).unwrap();
+    let page = || fs::read_to_string(home.join("Library/Caches/agent-stats/report.html")).unwrap();
+    let output = update(&home);
+    assert!(output.status.success() && output.stderr.is_empty(), "{output:?}");
+    let before = history();
+    assert!(before.contains("claude-code") && before.contains("\"cost\": 0.5"), "{before}");
+    assert!(page().contains("All agents") && page().contains("\"cost\":20.5"));
+
+    fs::write(database, "not a database, but long enough to look like a file that might be one").unwrap();
+    let output = update(&home);
+    assert!(output.status.success());
+    assert!(String::from_utf8_lossy(&output.stderr).contains("OpenCode could not be read"));
+    assert!(page().contains("OpenCode could not be read"));
+    assert_eq!(history(), before);
+}
+
+#[test]
+fn works_with_opencode_alone_and_says_when_there_is_nothing() {
+    let home = home("alone");
+    fs::remove_dir_all(home.join(".claude")).unwrap();
+    let output = update(&home);
+    assert!(!output.status.success());
+    assert!(String::from_utf8_lossy(&output.stderr).contains("no sessions"));
+    add_opencode(&home);
+    assert!(update(&home).status.success());
+}
+
 #[test]
 fn a_damaged_history_is_reported_and_left_alone() {
     let home = home("damaged");

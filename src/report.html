@@ -23,8 +23,15 @@
   main { max-width: 1080px; margin: 0 auto; padding: 40px 24px 64px; display: grid; gap: 16px; }
   header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 16px; }
   h1 { font-size: 16px; font-weight: 600; }
-  h2 { font-size: 28px; font-weight: 600; line-height: 1.2; letter-spacing: -.01em; margin-top: 8px; text-wrap: balance; }
+  h2 { font-size: 28px; font-weight: 600; line-height: 1.2; letter-spacing: -.01em; text-wrap: balance; }
   h2 small { font-size: inherit; font-weight: 400; color: var(--ink-2); }
+  fieldset { border: 0; padding: 0; min-width: 0; margin-top: 24px; }
+  .heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px 16px; margin-top: 8px; }
+  .switch:not([hidden]) { display: flex; gap: 2px; margin: 0; padding: 3px; border-radius: 8px; background: var(--grid); }
+  .switch label { position: relative; padding: 3px 12px; border-radius: 6px; color: var(--ink-2); cursor: pointer; }
+  .switch label:has(:checked) { background: var(--surface); color: var(--ink); }
+  .switch label:has(:focus-visible) { outline: 2px solid var(--ink); }
+  input { position: absolute; opacity: 0; pointer-events: none; }
   h3, summary { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 500; }
   .quiet { color: var(--ink-2); }
   .icon { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
@@ -36,20 +43,18 @@
   code { font: 12.5px ui-monospace, monospace; }
 
   .figure { font-size: 32px; font-weight: 600; line-height: 1.2; margin-top: 8px; }
-  fieldset { border: 0; padding: 0; min-width: 0; margin-top: 24px; }
   .plot { position: relative; display: flex; gap: 2px; margin-left: 48px; }
   .tick { position: absolute; left: -48px; right: 0; border-top: 1px solid var(--grid); }
   .tick:first-child { border-color: var(--baseline); }
   .tick span { position: absolute; transform: translateY(-50%); padding-right: 8px; background: var(--surface); color: var(--ink-2); font-size: 11px; line-height: 1; font-variant-numeric: tabular-nums; }
   .slot { position: relative; flex: 1; min-width: 0; cursor: pointer; text-align: center; font-size: 11px; line-height: 14px; color: var(--ink-2); }
-  .slot input { position: absolute; opacity: 0; pointer-events: none; }
   .column { position: relative; display: flex; align-items: end; justify-content: center; height: 140px; margin-bottom: 6px; }
   .bar { width: min(24px, 70%); border-radius: 4px 4px 0 0; background: var(--bar); }
   .slot:hover .bar { filter: brightness(1.08); }
   .slot:has(:checked) { color: var(--ink); font-weight: 600; }
   .slot:has(:checked) .bar { background: var(--bar-selected); }
   .slot :focus-visible ~ .column .bar { outline: 2px solid var(--ink); outline-offset: 2px; }
-  .tip { position: absolute; z-index: 1; margin-bottom: 6px; padding: 4px 8px; border-radius: 6px; background: var(--ink); color: var(--surface); font-size: 12px; font-weight: 400; white-space: nowrap; pointer-events: none; visibility: hidden; }
+  .tip { position: absolute; z-index: 1; margin-bottom: 6px; padding: 4px 8px; border-radius: 6px; background: var(--ink); color: var(--surface); font-size: 12px; font-weight: 400; width: max-content; max-width: 170px; pointer-events: none; visibility: hidden; }
   .slot:hover .tip, .slot :focus-visible ~ .column .tip { visibility: visible; }
 
   .scroll { overflow-x: auto; }
@@ -80,7 +85,10 @@
 <main>
   <header><h1>Agent Stats</h1><p class="quiet" id="updated"></p></header>
   <div id="notices"></div>
-  <h2 id="month" aria-live="polite"></h2>
+  <div class="heading">
+    <h2 id="month" aria-live="polite"></h2>
+    <fieldset class="switch" id="views"><legend class="hidden">Agent</legend></fieldset>
+  </div>
   <div id="missing"></div>
   <div class="cards" id="cards"></div>
   <section class="card">
@@ -124,28 +132,40 @@ function icon(name) {
 }
 const notice = (...text) => h('p', { className: 'notice' }, icon('triangle-alert'), h('span', {}, ...text));
 
-const known = Object.keys(data.months).sort();
 const current = data.updated.slice(0, 7);
-const first = known[0] ?? current;
+let selected = current;
+let view; // All agents together, or one of them.
+let shown; // The months in the charts.
+const usage = (name) => view.months[name] ?? nothing;
 
 // ponytail: the charts show the last 12 months. Add a year picker once there are more.
-const shown = [];
-for (let [year, month] = current.split('-').map(Number); shown.length < 12; month === 1 ? (year--, month = 12) : month--) {
-  const name = `${year}-${String(month).padStart(2, '0')}`;
-  if (name < first) break;
-  shown.unshift(name);
+function lastMonths(first) {
+  const names = [];
+  for (let [year, month] = current.split('-').map(Number); names.length < 12; month === 1 ? (year--, month = 12) : month--) {
+    const name = `${year}-${String(month).padStart(2, '0')}`;
+    if (name < first) break;
+    names.unshift(name);
+  }
+  return names;
 }
 
 const date = (name, options) => new Date(`${name}T00:00Z`).toLocaleDateString('en-US', { timeZone: 'UTC', ...options });
 const monthName = (name) => date(`${name}-01`, { month: 'long', year: 'numeric' });
+
+// Claude Code deletes old transcripts, so its numbers start later than its use. OpenCode keeps everything.
+const claude = data.views.find(({ name }) => name === 'Claude Code');
+const claudeStart = claude && Object.values(claude.months).map((month) => month.first_day).sort()[0];
 function extent(name) {
   if (name === current) return 'so far';
-  const start = data.months[name]?.first_day;
-  return name === first && start && !start.endsWith('-01') ? `from ${date(start, { month: 'long', day: 'numeric' })}` : '';
+  const start = claudeStart?.slice(0, 7);
+  if (!start || view.name === 'OpenCode' || name > start) return '';
+  if (name < start) return 'without Claude Code';
+  if (claudeStart.endsWith('-01')) return '';
+  return `${view === claude ? '' : 'with Claude Code '}from ${date(claudeStart, { month: 'long', day: 'numeric' })}`;
 }
 
 const folderName = (path) => path.split('/').at(-1) || path;
-const projects = [...new Set(known.flatMap((name) => Object.keys(data.months[name].projects)))];
+const projects = [...new Set(data.views.flatMap(({ months }) => Object.values(months)).flatMap((month) => Object.keys(month.projects)))];
 function projectName(path) {
   if (path === data.home) return 'Home folder';
   const shared = projects.filter((other) => folderName(other) === folderName(path)).length > 1;
@@ -160,7 +180,7 @@ function ceiling(values) {
 }
 
 function chart({ key, name, format }) {
-  const values = shown.map((month) => (data.months[month] ?? nothing).total[key]);
+  const values = shown.map((month) => usage(month).total[key]);
   const top = ceiling(values);
   const ticks = [0, top / 2, top].map((value) => {
     const line = h('div', { className: 'tick', ariaHidden: true }, h('span', {}, format === dollars ? '$' + compact(value) : compact(value)));
@@ -186,8 +206,9 @@ const row = (title, name, total, columns = measures) =>
   h('tr', {}, h('th', { scope: 'row', title }, name), ...columns.map(({ key, format }) => h('td', {}, format(total[key]))));
 
 function select(name) {
-  const month = data.months[name] ?? nothing;
-  document.querySelectorAll('input').forEach((input) => { input.checked = input.value === name; });
+  selected = name;
+  const month = usage(name);
+  document.querySelectorAll('.slot input').forEach((input) => { input.checked = input.value === name; });
   $('month').replaceChildren(monthName(name), ' ', h('small', {}, extent(name)));
   $('missing').replaceChildren(...Object.entries(month.unpriced).map(([model, calls]) =>
     notice(`The estimated cost leaves out ${whole(calls)} call${calls === 1 ? '' : 's'} to ${model}, because its price is unknown.`)));
@@ -203,27 +224,36 @@ function select(name) {
   );
 }
 
-$('updated').textContent = `Claude Code, updated ${date(data.updated.slice(0, 10), { month: 'long', day: 'numeric', year: 'numeric' })} at ${data.updated.slice(11)}`;
-if (data.keepDays < 45) {
+const columns = [measures[0], { key: 'cache_reads', name: 'Cache reads', format: compact }, ...measures.slice(1)];
+function show(next) {
+  view = next;
+  const known = Object.keys(view.months).sort();
+  shown = lastMonths(known[0]);
+  $('cards').replaceChildren(...measures.map((measure) => h('section', { className: 'card' },
+    h('h3', {}, icon(measure.icon), measure.name),
+    h('p', { className: 'figure', id: measure.key }),
+    h('p', { className: 'quiet', id: `${measure.key}-note` }),
+    chart(measure),
+  )));
+  $('months').replaceChildren(
+    head('Month', ...columns.map((column) => column.name)),
+    h('tbody', {}, ...known.reverse().map((name) => row('', `${monthName(name)} ${extent(name)}`, usage(name).total, columns))),
+  );
+  select(shown.includes(selected) ? selected : current);
+}
+
+const only = data.views.length === 1;
+$('updated').textContent = `${only ? `${data.views[0].name}, updated` : 'Updated'} ${date(data.updated.slice(0, 10), { month: 'long', day: 'numeric', year: 'numeric' })} at ${data.updated.slice(11)}`;
+$('views').hidden = only;
+$('views').append(...data.views.map((option, i) =>
+  h('label', {}, h('input', { type: 'radio', name: 'view', checked: i === 0, onchange: () => show(option) }), option.name)));
+if (data.keepDays !== null && data.keepDays < 45) {
   $('notices').append(notice(`Claude Code deletes transcripts after ${data.keepDays} days on this Mac, so a month can lose a day before it is complete. To prevent that, set `,
     h('code', {}, '"cleanupPeriodDays": 60'), ' in ', h('code', {}, '~/.claude/settings.json'), '.'));
 }
-if (data.unreadable) {
-  $('notices').append(notice(`Some transcript lines could not be read (${whole(data.unreadable)}), so usage may be missing. Claude Code may have changed its format.`));
-}
+$('notices').append(...data.problems.map((problem) => notice(problem)));
 for (const id of ['notices', 'missing']) $(id).style.display = 'contents';
-$('cards').append(...measures.map((measure) => h('section', { className: 'card' },
-  h('h3', {}, icon(measure.icon), measure.name),
-  h('p', { className: 'figure', id: measure.key }),
-  h('p', { className: 'quiet', id: `${measure.key}-note` }),
-  chart(measure),
-)));
-const columns = [measures[0], { key: 'cache_reads', name: 'Cache reads', format: compact }, ...measures.slice(1)];
-$('months').append(
-  head('Month', ...columns.map((column) => column.name)),
-  h('tbody', {}, ...known.toReversed().map((name) => row('', `${monthName(name)} ${extent(name)}`, data.months[name].total, columns))),
-);
-select(current);
+show(data.views[0]);
 </script>
 </body>
 </html>
