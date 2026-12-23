@@ -4,6 +4,13 @@
 
 A Mac app that shows monthly usage statistics for Claude Code and OpenCode: token usage, active hours, sessions and estimated cost, overall and per project.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/screenshot-dark.png">
+  <img src="assets/screenshot-light.png" alt="The Wellspent window. At the top are the totals across all months. Below them is a grid with a row for every project and a column for every month, in a stronger orange where more was used.">
+</picture>
+
+<sub>The projects and numbers in this picture are made up.</sub>
+
 Claude Code deletes its transcripts after a while. Wellspent keeps the monthly totals, so your history can go back for years. It stores no conversation text and sends nothing over the network.
 
 ## Install
