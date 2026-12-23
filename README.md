@@ -28,7 +28,7 @@ Run this in the terminal, from any folder:
 agent-stats
 ```
 
-It updates your history first, then opens the report in your browser. The report starts with all agents together, and a switch at the top shows only one of them.
+It updates your history first, then opens the report in your browser. At the top are your totals across all months, followed by one month at a time. The report starts with all agents together, and a switch shows only one of them.
 
 ## Other commands
 
@@ -44,7 +44,7 @@ Usage can only be counted while its transcripts exist, so turn on the daily upda
 
 - **Token usage** is input, output and cache writes. Cache reads are shown separately, because they are earlier context read again at a fraction of the price.
 - **Active hours** is the time in which at least one session was working, so agents that run at the same time count once. Pauses longer than 15 minutes don't count.
-- **Sessions** are conversations with at least one reply. A session counts in every month it was active.
+- **Sessions** are conversations with at least one reply. A session counts in every month it was active, so the total across all months counts some of them more than once.
 - **Estimated cost** is what the tokens would cost at API list prices, not what a subscription costs. Web search fees are not included. For OpenCode it is the price OpenCode recorded, which is $0 for models on your own computer, free models and subscription logins.
 - **Projects** are the git repositories your sessions started in, or the folders if they are not in a repository.
 

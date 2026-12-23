@@ -27,6 +27,8 @@
   h2 small { font-size: inherit; font-weight: 400; color: var(--ink-2); }
   fieldset { border: 0; padding: 0; min-width: 0; margin-top: 24px; }
   .heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px 16px; margin-top: 8px; }
+  .totals { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 24px 16px; }
+  #month { margin-top: 24px; }
   .switch:not([hidden]) { display: flex; gap: 2px; margin: 0; padding: 3px; border-radius: 8px; background: var(--grid); }
   .switch label { position: relative; padding: 3px 12px; border-radius: 6px; color: var(--ink-2); cursor: pointer; }
   .switch label:has(:checked) { background: var(--surface); color: var(--ink); }
@@ -86,9 +88,11 @@
   <header><h1>Agent Stats</h1><p class="quiet" id="updated"></p></header>
   <div id="notices"></div>
   <div class="heading">
-    <h2 id="month" aria-live="polite"></h2>
+    <h2>Total so far</h2>
     <fieldset class="switch" id="views"><legend class="hidden">Agent</legend></fieldset>
   </div>
+  <section class="card"><div class="totals" id="totals"></div><p class="quiet" id="since"></p></section>
+  <h2 id="month" aria-live="polite"></h2>
   <div id="missing"></div>
   <div class="cards" id="cards"></div>
   <section class="card">
@@ -114,7 +118,7 @@ const dollars = (value) => value > 0 && value < 0.5 ? '<$1' : '$' + whole(Math.r
 const measures = [
   { key: 'tokens', name: 'Token usage', icon: 'binary', format: compact, note: (total) => `plus ${compact(total.cache_reads)} cache reads` },
   { key: 'active_hours', name: 'Active hours', icon: 'clock', format: hours, note: () => 'with at least one session working' },
-  { key: 'sessions', name: 'Sessions', icon: 'messages-square', format: whole, note: () => 'with at least one reply' },
+  { key: 'sessions', name: 'Sessions', icon: 'messages-square', format: whole, note: () => 'with at least one reply', totalNote: 'counted in each active month' },
   { key: 'cost', name: 'Estimated cost', icon: 'circle-dollar-sign', format: dollars, note: () => 'at API list prices' },
 ];
 const nothing = { total: { tokens: 0, cache_reads: 0, active_hours: 0, sessions: 0, cost: 0 }, projects: {}, unpriced: {} };
@@ -154,7 +158,8 @@ const monthName = (name) => date(`${name}-01`, { month: 'long', year: 'numeric' 
 
 // Claude Code deletes old transcripts, so its numbers start later than its use. OpenCode keeps everything.
 const claude = data.views.find(({ name }) => name === 'Claude Code');
-const claudeStart = claude && Object.values(claude.months).map((month) => month.first_day).sort()[0];
+const firstDay = ({ months }) => Object.values(months).map((month) => month.first_day).sort()[0];
+const claudeStart = claude && firstDay(claude);
 function extent(name) {
   if (name === current) return 'so far';
   const start = claudeStart?.slice(0, 7);
@@ -229,6 +234,17 @@ function show(next) {
   view = next;
   const known = Object.keys(view.months).sort();
   shown = lastMonths(known[0]);
+  const total = { ...nothing.total };
+  for (const month of Object.values(view.months)) for (const key in total) total[key] += month.total[key];
+  $('totals').replaceChildren(...measures.map((measure) => h('div', {},
+    h('h3', {}, icon(measure.icon), measure.name),
+    h('p', { className: 'figure' }, measure.format(total[measure.key])),
+    h('p', { className: 'quiet' }, measure.totalNote ?? measure.note(total)),
+  )));
+  const day = (name) => date(name, { month: 'long', day: 'numeric', year: 'numeric' });
+  const start = firstDay(view);
+  const later = view.name !== 'OpenCode' && claudeStart > start;
+  $('since').textContent = `Since ${day(start)}${later ? `, with Claude Code from ${day(claudeStart)}` : ''}.`;
   $('cards').replaceChildren(...measures.map((measure) => h('section', { className: 'card' },
     h('h3', {}, icon(measure.icon), measure.name),
     h('p', { className: 'figure', id: measure.key }),
