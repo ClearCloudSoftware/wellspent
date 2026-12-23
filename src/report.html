@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent Stats</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --page: light-dark(#f9f9f9, #0b0b0b);
+    --surface: light-dark(#ffffff, #191919);
+    --ink: light-dark(#191919, #efefef);
+    --ink-2: light-dark(#666666, #9c9c9c);
+    --grid: light-dark(#e7e7e7, #303030);
+    --baseline: light-dark(#c2c2c2, #474747);
+    --border: light-dark(rgb(11 11 11 / .1), rgb(255 255 255 / .1));
+    --bar: light-dark(#338ced, #2370cd);
+    --bar-selected: light-dark(#0f4a96, #84b9f3);
+    --warning: #fbb315;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  body { background: var(--page); color: var(--ink); font: 14px/1.5 system-ui, -apple-system, sans-serif; }
+  main { max-width: 1080px; margin: 0 auto; padding: 40px 24px 64px; display: grid; gap: 16px; }
+  header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 16px; }
+  h1 { font-size: 16px; font-weight: 600; }
+  h2 { font-size: 28px; font-weight: 600; line-height: 1.2; letter-spacing: -.01em; margin-top: 8px; text-wrap: balance; }
+  h2 small { font-size: inherit; font-weight: 400; color: var(--ink-2); }
+  h3, summary { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 500; }
+  .quiet { color: var(--ink-2); }
+  .icon { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  h3 .icon, summary .icon { color: var(--ink-2); }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 20px; min-width: 0; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 16px; }
+  .notice { display: flex; gap: 8px; }
+  .notice .icon { margin-top: 2.5px; color: var(--warning); }
+  code { font: 12.5px ui-monospace, monospace; }
+
+  .figure { font-size: 32px; font-weight: 600; line-height: 1.2; margin-top: 8px; }
+  fieldset { border: 0; padding: 0; min-width: 0; margin-top: 24px; }
+  .plot { position: relative; display: flex; gap: 2px; margin-left: 48px; }
+  .tick { position: absolute; left: -48px; right: 0; border-top: 1px solid var(--grid); }
+  .tick:first-child { border-color: var(--baseline); }
+  .tick span { position: absolute; transform: translateY(-50%); padding-right: 8px; background: var(--surface); color: var(--ink-2); font-size: 11px; line-height: 1; font-variant-numeric: tabular-nums; }
+  .slot { position: relative; flex: 1; min-width: 0; cursor: pointer; text-align: center; font-size: 11px; line-height: 14px; color: var(--ink-2); }
+  .slot input { position: absolute; opacity: 0; pointer-events: none; }
+  .column { position: relative; display: flex; align-items: end; justify-content: center; height: 140px; margin-bottom: 6px; }
+  .bar { width: min(24px, 70%); border-radius: 4px 4px 0 0; background: var(--bar); }
+  .slot:hover .bar { filter: brightness(1.08); }
+  .slot:has(:checked) { color: var(--ink); font-weight: 600; }
+  .slot:has(:checked) .bar { background: var(--bar-selected); }
+  .slot :focus-visible ~ .column .bar { outline: 2px solid var(--ink); outline-offset: 2px; }
+  .tip { position: absolute; z-index: 1; margin-bottom: 6px; padding: 4px 8px; border-radius: 6px; background: var(--ink); color: var(--surface); font-size: 12px; font-weight: 400; white-space: nowrap; pointer-events: none; visibility: hidden; }
+  .slot:hover .tip, .slot :focus-visible ~ .column .tip { visibility: visible; }
+
+  .scroll { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+  th, td { padding: 8px 0 8px 24px; text-align: right; white-space: nowrap; font-weight: 400; font-variant-numeric: tabular-nums; border-top: 1px solid var(--grid); }
+  th:first-child { padding-left: 0; text-align: left; }
+  thead th { border: 0; color: var(--ink-2); font-size: 12px; }
+  tfoot th, tfoot td { font-weight: 600; border-color: var(--baseline); }
+  .card > p { margin-top: 12px; }
+  .figure + p { margin-top: 0; }
+  summary { cursor: pointer; }
+  summary::-webkit-details-marker { display: none; }
+  [open] > summary .icon { rotate: 90deg; }
+  .hidden { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; white-space: nowrap; }
+</style>
+</head>
+<body>
+<!-- Icons: Lucide, https://lucide.dev, ISC license -->
+<svg class="hidden" aria-hidden="true">
+  <symbol id="binary" viewBox="0 0 24 24"><rect x="14" y="14" width="4" height="6" rx="2"/><rect x="6" y="4" width="4" height="6" rx="2"/><path d="M6 20h4"/><path d="M14 10h4"/><path d="M6 14h2v6"/><path d="M14 4h2v6"/></symbol>
+  <symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
+  <symbol id="messages-square" viewBox="0 0 24 24"><path d="M16 10a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 14.286V4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/><path d="M20 9a2 2 0 0 1 2 2v10.286a.71.71 0 0 1-1.212.502l-2.202-2.202A2 2 0 0 0 17.172 19H10a2 2 0 0 1-2-2v-1"/></symbol>
+  <symbol id="circle-dollar-sign" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"/><path d="M12 18V6"/></symbol>
+  <symbol id="folder-git-2" viewBox="0 0 24 24"><path d="M18 19a5 5 0 0 1-5-5v8"/><path d="M9 20H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H20a2 2 0 0 1 2 2v5"/><circle cx="13" cy="12" r="2"/><circle cx="20" cy="19" r="2"/></symbol>
+  <symbol id="chevron-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+  <symbol id="triangle-alert" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></symbol>
+</svg>
+<main>
+  <header><h1>Agent Stats</h1><p class="quiet" id="updated"></p></header>
+  <div id="notices"></div>
+  <h2 id="month" aria-live="polite"></h2>
+  <div id="missing"></div>
+  <div class="cards" id="cards"></div>
+  <section class="card">
+    <h3><svg class="icon" aria-hidden="true"><use href="#folder-git-2"/></svg>Projects</h3>
+    <div class="scroll"><table id="projects"></table></div>
+    <p class="quiet">Projects can run at the same time, so their active hours can add up to more than the total.</p>
+  </section>
+  <details class="card">
+    <summary><svg class="icon" aria-hidden="true"><use href="#chevron-right"/></svg>All months</summary>
+    <div class="scroll"><table id="months"></table></div>
+  </details>
+</main>
+<script>
+const data = "DATA";
+
+const number = (options) => new Intl.NumberFormat('en-US', options).format;
+const compact = number({ notation: 'compact', maximumFractionDigits: 1 });
+const tenths = number({ minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const whole = number();
+const hours = (value) => value > 0 && value < 0.05 ? '<0.1' : tenths(value);
+const dollars = (value) => value > 0 && value < 0.5 ? '<$1' : '$' + whole(Math.round(value));
+
+const measures = [
+  { key: 'tokens', name: 'Token usage', icon: 'binary', format: compact, note: (total) => `plus ${compact(total.cache_reads)} cache reads` },
+  { key: 'active_hours', name: 'Active hours', icon: 'clock', format: hours, note: () => 'with at least one session working' },
+  { key: 'sessions', name: 'Sessions', icon: 'messages-square', format: whole, note: () => 'with at least one reply' },
+  { key: 'cost', name: 'Estimated cost', icon: 'circle-dollar-sign', format: dollars, note: () => 'at API list prices' },
+];
+const nothing = { total: { tokens: 0, cache_reads: 0, active_hours: 0, sessions: 0, cost: 0 }, projects: {}, unpriced: {} };
+
+const $ = (id) => document.getElementById(id);
+function h(tag, props, ...children) {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...children);
+  return node;
+}
+function icon(name) {
+  const holder = h('template');
+  holder.innerHTML = `<svg class="icon" aria-hidden="true"><use href="#${name}"/></svg>`;
+  return holder.content.firstChild;
+}
+const notice = (...text) => h('p', { className: 'notice' }, icon('triangle-alert'), h('span', {}, ...text));
+
+const known = Object.keys(data.months).sort();
+const current = data.updated.slice(0, 7);
+const first = known[0] ?? current;
+
+// ponytail: the charts show the last 12 months. Add a year picker once there are more.
+const shown = [];
+for (let [year, month] = current.split('-').map(Number); shown.length < 12; month === 1 ? (year--, month = 12) : month--) {
+  const name = `${year}-${String(month).padStart(2, '0')}`;
+  if (name < first) break;
+  shown.unshift(name);
+}
+
+const date = (name, options) => new Date(`${name}T00:00Z`).toLocaleDateString('en-US', { timeZone: 'UTC', ...options });
+const monthName = (name) => date(`${name}-01`, { month: 'long', year: 'numeric' });
+function extent(name) {
+  if (name === current) return 'so far';
+  const start = data.months[name]?.first_day;
+  return name === first && start && !start.endsWith('-01') ? `from ${date(start, { month: 'long', day: 'numeric' })}` : '';
+}
+
+const folderName = (path) => path.split('/').at(-1) || path;
+const projects = [...new Set(known.flatMap((name) => Object.keys(data.months[name].projects)))];
+function projectName(path) {
+  if (path === data.home) return 'Home folder';
+  const shared = projects.filter((other) => folderName(other) === folderName(path)).length > 1;
+  return shared ? path.split('/').slice(-2).join('/') : folderName(path);
+}
+
+/** The smallest round number that fits every value and can be halved into another round number. */
+function ceiling(values) {
+  const largest = Math.max(...values) || 1;
+  const unit = 10 ** Math.floor(Math.log10(largest));
+  return [1, 2, 4, 6, 8, 10].map((step) => step * unit).find((step) => step >= largest);
+}
+
+function chart({ key, name, format }) {
+  const values = shown.map((month) => (data.months[month] ?? nothing).total[key]);
+  const top = ceiling(values);
+  const ticks = [0, top / 2, top].map((value) => {
+    const line = h('div', { className: 'tick', ariaHidden: true }, h('span', {}, format === dollars ? '$' + compact(value) : compact(value)));
+    line.style.top = `${140 * (1 - value / top)}px`;
+    return line;
+  });
+  const slots = shown.map((month, i) => {
+    const height = `max(${100 * values[i] / top}%, ${values[i] ? 2 : 0}px)`;
+    const bar = h('span', { className: 'bar' });
+    bar.style.height = height;
+    const tip = h('span', { className: 'tip' }, h('strong', {}, format(values[i])), ` ${monthName(month)} ${extent(month)}`);
+    tip.style.bottom = height;
+    tip.style[i < shown.length / 2 ? 'left' : 'right'] = 0; // Grows towards the middle, so it stays on the page.
+    const input = h('input', { type: 'radio', name: key, value: month, ariaLabel: `${monthName(month)}, ${format(values[i])}`, onchange: () => select(month) });
+    const label = [date(`${month}-01`, { month: 'short' }), ...(month === current ? [h('br'), 'so far'] : [])];
+    return h('label', { className: 'slot' }, input, h('span', { className: 'column' }, bar, tip), ...label);
+  });
+  return h('fieldset', {}, h('legend', { className: 'hidden' }, `${name} by month`), h('div', { className: 'plot' }, ...ticks, ...slots));
+}
+
+const head = (...names) => h('thead', {}, h('tr', {}, ...names.map((name) => h('th', { scope: 'col' }, name))));
+const row = (title, name, total, columns = measures) =>
+  h('tr', {}, h('th', { scope: 'row', title }, name), ...columns.map(({ key, format }) => h('td', {}, format(total[key]))));
+
+function select(name) {
+  const month = data.months[name] ?? nothing;
+  document.querySelectorAll('input').forEach((input) => { input.checked = input.value === name; });
+  $('month').replaceChildren(monthName(name), ' ', h('small', {}, extent(name)));
+  $('missing').replaceChildren(...Object.entries(month.unpriced).map(([model, calls]) =>
+    notice(`The estimated cost leaves out ${whole(calls)} call${calls === 1 ? '' : 's'} to ${model}, because its price is unknown.`)));
+  for (const { key, format, note } of measures) {
+    $(key).textContent = format(month.total[key]);
+    $(`${key}-note`).textContent = note(month.total);
+  }
+  const rows = Object.entries(month.projects).sort(([, a], [, b]) => b.cost - a.cost || b.tokens - a.tokens);
+  $('projects').replaceChildren(
+    head('Project', ...measures.map((measure) => measure.name)),
+    h('tbody', {}, ...rows.map(([path, total]) => row(path, projectName(path), total))),
+    h('tfoot', {}, row('', 'Total', month.total)),
+  );
+}
+
+$('updated').textContent = `Claude Code, updated ${date(data.updated.slice(0, 10), { month: 'long', day: 'numeric', year: 'numeric' })} at ${data.updated.slice(11)}`;
+if (data.keepDays < 45) {
+  $('notices').append(notice(`Claude Code deletes transcripts after ${data.keepDays} days on this Mac, so a month can lose a day before it is complete. To prevent that, set `,
+    h('code', {}, '"cleanupPeriodDays": 60'), ' in ', h('code', {}, '~/.claude/settings.json'), '.'));
+}
+if (data.unreadable) {
+  $('notices').append(notice(`Some transcript lines could not be read (${whole(data.unreadable)}), so usage may be missing. Claude Code may have changed its format.`));
+}
+for (const id of ['notices', 'missing']) $(id).style.display = 'contents';
+$('cards').append(...measures.map((measure) => h('section', { className: 'card' },
+  h('h3', {}, icon(measure.icon), measure.name),
+  h('p', { className: 'figure', id: measure.key }),
+  h('p', { className: 'quiet', id: `${measure.key}-note` }),
+  chart(measure),
+)));
+const columns = [measures[0], { key: 'cache_reads', name: 'Cache reads', format: compact }, ...measures.slice(1)];
+$('months').append(
+  head('Month', ...columns.map((column) => column.name)),
+  h('tbody', {}, ...known.toReversed().map((name) => row('', `${monthName(name)} ${extent(name)}`, data.months[name].total, columns))),
+);
+select(current);
+</script>
+</body>
+</html>
