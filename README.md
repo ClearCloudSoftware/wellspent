@@ -20,16 +20,25 @@ cargo install --locked --path .
 
 The report shows a warning while the limit is below 45 days.
 
-## Use
+## Open the report
+
+Run this in the terminal, from any folder:
+
+```sh
+agent-stats
+```
+
+It updates your history first, then opens the report in your browser.
+
+## Other commands
 
 | Command | What it does |
 |---|---|
-| `agent-stats` | Updates the history and opens the report |
 | `agent-stats update` | Updates the history and the report without opening it |
 | `agent-stats daily on` | Updates every day in the background |
 | `agent-stats daily off` | Stops the background updates |
 
-Usage can only be counted while its transcripts exist, so turn on the daily update or run the command every week or two.
+Usage can only be counted while its transcripts exist, so turn on the daily update or run `agent-stats` every week or two.
 
 ## What the numbers mean
 
