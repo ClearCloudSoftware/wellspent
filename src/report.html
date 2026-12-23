@@ -20,25 +20,28 @@
     --edge: 28px;
   }
   * { box-sizing: border-box; margin: 0; }
-  body { max-width: 1360px; margin: 0 auto; padding: 8px 0 24px; background: var(--base); color: var(--ink); font: 13px/1.4 system-ui, -apple-system, sans-serif; -webkit-font-smoothing: antialiased; }
-  h1 { font-size: 15px; font-weight: 600; }
-  h2 { font-size: 20px; font-weight: 600; letter-spacing: -.012em; }
+  /* A scroll bar takes its space from the empty edge, so nothing moves when it appears. */
+  html { overflow-x: hidden; overscroll-behavior: none; }
+  body { width: min(100vw, 1360px); margin: 0 max(0px, 50vw - 680px); padding: 8px 0 24px; background: var(--base); color: var(--ink); font: 13px/1.4 system-ui, -apple-system, sans-serif; -webkit-font-smoothing: antialiased; -webkit-user-select: none; user-select: none; }
+  /* A line below the title bar, once something is hidden behind it. */
+  body::before { content: ''; position: sticky; z-index: 2; top: 0; display: block; height: 1px; margin: 0 var(--edge) -1px; background: var(--line); opacity: 0; transition: opacity .15s; }
+  .scrolled::before { opacity: 1; }
+  .notice, footer { -webkit-user-select: text; user-select: text; }
+  h2 { font-size: 20px; font-weight: 600; letter-spacing: -.012em; text-wrap: balance; }
   h2 span { color: var(--ink-2); font-weight: 400; }
   code { font: 12px ui-monospace, monospace; }
   fieldset { min-width: 0; border: 0; }
-  label { position: relative; cursor: pointer; }
+  label { position: relative; }
   label:has(:focus-visible) { outline: 2px solid var(--ink); outline-offset: 1px; }
   input { position: absolute; opacity: 0; pointer-events: none; }
   .icon { flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   .hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-  header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 10px var(--edge); }
-  header p { flex: 1; color: var(--ink-2); white-space: nowrap; }
-  .switch { display: flex; gap: 2px; padding: 2px; border-radius: 8px; background: var(--control); }
-  .switch label { padding: 4px 14px; border-radius: 6px; color: var(--ink-2); font-weight: 500; }
-  .switch label:has(:checked) { background: var(--control-on); color: var(--ink); }
   .notice { display: flex; gap: 8px; margin: 4px var(--edge) 8px; }
   .notice .icon { margin-top: 1px; color: var(--warning); }
+
+  .reading { padding: 20px var(--edge); color: var(--ink-2); animation: wait .5s step-end; }
+  @keyframes wait { from { opacity: 0; } }
 
   #app h2 { padding: 10px var(--edge) 0; }
   .tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin: 12px var(--edge) 0; padding: 4px; border-radius: 16px; background: var(--control); }
@@ -48,8 +51,9 @@
   .tabs strong { margin-top: 6px; color: var(--ink); font-size: 32px; font-weight: 600; line-height: 1.15; letter-spacing: -.024em; }
   .tabs small { margin-top: 2px; font-size: 12px; }
 
-  .scroller { overflow-x: auto; padding: 20px 0 8px; scroll-padding: 0 var(--edge) 0 190px; }
-  table { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 0; font-variant-numeric: tabular-nums; }
+  /* Months that do not fit start at the newest, because this scrolls from right to left. */
+  .scroller { overflow-x: auto; direction: rtl; padding: 20px 0 8px; scroll-padding: 0 var(--edge) 0 190px; }
+  table { direction: ltr; width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 0; font-variant-numeric: tabular-nums; }
   th, td { padding: 0; font-weight: 400; text-align: left; }
   thead th { padding-bottom: 12px; color: var(--ink-2); vertical-align: bottom; }
   /* Project names stay in place while the months scroll. */
@@ -77,9 +81,10 @@
   .sum div { flex: 1; min-width: 0; }
   .sum i { display: block; height: 4px; border-radius: 2px; background: var(--ink); }
   .sum span { min-width: 56px; text-align: right; font-weight: 500; }
-  .remark { padding: 12px var(--edge) 0; color: var(--ink-2); }
+  .remark { padding: 4px var(--edge) 8px; color: var(--ink-2); }
 
   footer { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 40px; margin: 8px var(--edge) 0; padding-top: 18px; border-top: 1px solid var(--line); color: var(--ink-2); }
+  footer:empty { display: none; }
   footer h2 { flex: 1 0 auto; max-width: 100%; color: var(--ink); }
   footer b { color: var(--ink); font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
   footer .notice { flex-basis: 100%; margin: 4px 0 0; color: var(--ink); }
@@ -96,11 +101,9 @@
   <symbol id="chevron-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
   <symbol id="triangle-alert" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></symbol>
 </svg>
-<main id="app"></main>
+<main id="app"><p class="reading">Reading your sessions…</p></main>
 <footer id="month" aria-live="polite"></footer>
 <script>
-const data = "DATA";
-
 const number = (options) => new Intl.NumberFormat('en-US', options).format;
 const compact = number({ notation: 'compact', maximumFractionDigits: 1 });
 const tenths = number({ minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -124,35 +127,30 @@ const html = (parts, ...values) => ({ html: parts.reduce((text, part, i) =>
 const icon = (name) => html`<svg class="icon" aria-hidden="true"><use href="#${name}"/></svg>`;
 const notice = (text) => html`<p class="notice">${icon('triangle-alert')}<span>${text}</span></p>`;
 
-const current = data.updated.slice(0, 7);
-/** Every month since the first use, and at least twelve, so the grid keeps its shape while the history is young. */
-const months = [];
-for (let [year, month] = current.split('-').map(Number), first = Object.keys(data.views[0].months).sort()[0]; months.length < 12 || months[0] > first; month === 1 ? (year--, month = 12) : month--) {
-  months.unshift(`${year}-${String(month).padStart(2, '0')}`);
-}
+/** The statistics, and what follows from them. The app fills them in with `show`. */
+let data, current, months, claudeStart, projects;
+
 const date = (name, options) => new Date(`${name}T00:00Z`).toLocaleDateString('en-US', { timeZone: 'UTC', ...options });
 const monthName = (name) => date(`${name}-01`, { month: 'long', year: 'numeric' });
 
 /** What is on the page. Every control is named after the field it changes. */
-const state = { view: '0', month: current, measure: 'cost', every: false };
+const state = { view: '0', month: undefined, measure: 'cost', every: false };
 const view = () => data.views[state.view];
 const usage = (name) => view().months[name] ?? { total: none, projects: {}, unpriced: {} };
 
 // Claude Code deletes old transcripts, so its numbers start later than its use. OpenCode keeps everything.
-const claude = data.views.find(({ name }) => name === 'Claude Code');
+const isClaude = ({ name }) => name === 'Claude Code';
 const firstDay = ({ months }) => Object.values(months).map((month) => month.first_day).sort()[0];
-const claudeStart = claude && firstDay(claude);
 function extent(name) {
   if (name === current) return 'so far';
   const start = claudeStart?.slice(0, 7);
   if (!start || view().name === 'OpenCode' || name > start) return '';
-  if (name < start) return view() === claude ? 'no data' : 'without Claude Code';
+  if (name < start) return isClaude(view()) ? 'no data' : 'without Claude Code';
   if (claudeStart.endsWith('-01')) return '';
-  return `${view() === claude ? '' : 'with Claude Code '}from ${date(claudeStart, { month: 'long', day: 'numeric' })}`;
+  return `${isClaude(view()) ? '' : 'with Claude Code '}from ${date(claudeStart, { month: 'long', day: 'numeric' })}`;
 }
 
 const folderName = (path) => path.split('/').at(-1) || path;
-const projects = [...new Set(data.views.flatMap(({ months }) => Object.values(months)).flatMap((month) => Object.keys(month.projects)))];
 function projectName(path) {
   if (path === data.home) return 'Home folder';
   const shared = projects.filter((other) => folderName(other) === folderName(path)).length > 1;
@@ -202,12 +200,7 @@ function page() {
   const project = ([path, each]) => row(path, html`<div class="name">${projectName(path)}</div>`, each, (name) => usage(name).projects[path]);
   const toggle = html`<label class="more"><input type="checkbox" id="every" name="every"${state.every && html` checked`}>${icon('chevron-right')}${rest.length} other projects</label>`;
 
-  return html`<header>
-  <h1>Agent Stats</h1>
-  <p>${data.views.length > 1 ? 'Updated' : `${view().name}, updated`} ${date(data.updated.slice(0, 10), { month: 'short', day: 'numeric' })}, ${data.updated.slice(11)}</p>
-  ${data.views.length > 1 && html`<fieldset class="switch"><legend class="hidden">Agent</legend>${data.views.map(({ name }, i) => html`<label>${radio('view', i)}${name}</label>`)}</fieldset>`}
-</header>
-${data.keepDays !== null && data.keepDays < 45 && notice(html`Claude Code deletes transcripts after ${data.keepDays} days on this Mac, so a month can lose a day before it is complete. To prevent that, set <code>"cleanupPeriodDays": 60</code> in <code>~/.claude/settings.json</code>.`)}
+  return html`${data.keepDays !== null && data.keepDays < 45 && notice(html`Claude Code deletes transcripts after ${data.keepDays} days on this Mac, so a month can lose a day before it is complete. To prevent that, set <code>"cleanupPeriodDays": 60</code> in <code>~/.claude/settings.json</code>.`)}
 ${data.problems.map(notice)}
 <h2>All months <span>since ${day(start)}${later && `, with Claude Code from ${day(claudeStart)}`}</span></h2>
 <fieldset class="tabs"><legend class="hidden">Statistic to show per month and project</legend>
@@ -219,8 +212,8 @@ ${data.problems.map(notice)}
     <label class="month">${radio('month', name, `${monthName(name)}, ${format(inMonths[i])}`)}<span class="amount">${inMonths[i] > 0 && format(inMonths[i])}</span><span class="bar" style="height: ${inMonths[i] && Math.max(3, 88 * inMonths[i] / tallest)}px"></span>${date(`${name}-01`, { month: 'short', ...(name.endsWith('-01') && name !== months[0] && { year: 'numeric' }) })}</label></th>`)}
     <th scope="col" style="${width(178)}"><div class="sum">All months</div></th></tr></thead>
   <tbody>${rows.map(project)}${rest.length > 0 && [row('', toggle, others, together), state.every && rest.map(project)]}</tbody>
-</table>
-${key === 'active_hours' && html`<p class="remark">Projects can run at the same time, so their active hours can add up to more than the total.</p>`}</div>`;
+</table></div>
+${key === 'active_hours' && html`<p class="remark">Projects can run at the same time, so their active hours can add up to more than the total.</p>`}`;
 }
 
 function summary() {
@@ -233,22 +226,57 @@ ${Object.entries(unpriced).map(([model, calls]) => notice(`The estimated cost le
 
 const app = document.getElementById('app'), footer = document.getElementById('month');
 function draw() {
-  const left = app.querySelector('.scroller')?.scrollLeft;
+  const scrolled = app.querySelector('.scroller')?.scrollLeft ?? 0;
   app.innerHTML = page().html;
   footer.innerHTML = summary().html;
-  const scroller = app.querySelector('.scroller');
-  scroller.scrollLeft = left ?? scroller.scrollWidth; // Months that do not fit start at the newest.
+  app.querySelector('.scroller').scrollLeft = scrolled;
 }
-document.addEventListener('change', ({ target }) => {
+
+/** Whether the last input was a key. Only then the control in focus gets a ring. */
+let keyboard = false;
+for (const type of ['keydown', 'mousedown']) document.addEventListener(type, (event) => { if (!event.metaKey) keyboard = type === 'keydown'; });
+
+/** Changes something and draws the page again. The focus stays where it was, and the bars move to their new height. */
+function change(how) {
   const focused = document.activeElement?.id;
   const bars = () => [...app.querySelectorAll('.bar')], before = bars().map((bar) => bar.offsetHeight);
-  state[target.name] = target.type === 'checkbox' ? target.checked : target.value;
+  how();
   draw();
-  document.getElementById(focused)?.focus();
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  bars().forEach((bar, i) => bar.animate({ height: [`${before[i]}px`, bar.style.height] }, { duration: 240, easing: 'cubic-bezier(.2, .8, .2, 1)' }));
+  if (focused) document.getElementById(focused)?.focus({ focusVisible: keyboard });
+  if (!before.length || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  bars().forEach((bar, i) => bar.animate({ height: [`${before[i] ?? 0}px`, bar.style.height] }, { duration: 240, easing: 'cubic-bezier(.2, .8, .2, 1)' }));
+}
+const choose = (name, value) => change(() => { state[name] = value; });
+document.addEventListener('change', ({ target }) => {
+  target.focus(); // A click doesn't do that in a Mac app, and the arrow keys need it.
+  choose(target.name, target.type === 'checkbox' ? target.checked : target.value);
 });
-draw();
+document.addEventListener('contextmenu', (event) => event.preventDefault());
+document.addEventListener('scroll', () => document.body.classList.toggle('scrolled', scrollY > 0));
+
+/** Shows new statistics and keeps what was chosen. The current month moves along with the calendar. */
+function show(next) {
+  change(() => {
+    if (state.month === current) state.month = next.month;
+    data = next;
+    current = data.month;
+    // Every month since the first use, and at least twelve, so the grid keeps its shape while the history is young.
+    months = [];
+    for (let [year, month] = current.split('-').map(Number), first = Object.keys(data.views[0].months).sort()[0]; months.length < 12 || months[0] > first; month === 1 ? (year--, month = 12) : month--) {
+      months.unshift(`${year}-${String(month).padStart(2, '0')}`);
+    }
+    const claude = data.views.find(isClaude);
+    claudeStart = claude && firstDay(claude);
+    projects = [...new Set(data.views.flatMap(({ months }) => Object.values(months)).flatMap((month) => Object.keys(month.projects)))];
+  });
+}
+
+/** Says what went wrong, above the last statistics if there are any. */
+function tell(problem) {
+  problem = problem[0].toUpperCase() + problem.slice(1);
+  if (data) change(() => { data.problems = [problem]; });
+  else app.innerHTML = notice(problem).html;
+}
 </script>
 </body>
 </html>

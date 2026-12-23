@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="base" x2="0" y2="1"><stop stop-color="#36363b"/><stop offset="1" stop-color="#17171a"/></linearGradient>
+    <linearGradient id="edge" x2="0" y2="1"><stop stop-color="#fff" stop-opacity=".28"/><stop offset=".5" stop-color="#fff" stop-opacity=".05"/></linearGradient>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dy="12" stdDeviation="14" flood-opacity=".32"/></filter>
+    <path id="shape" d="M924 512L924 640.6C924 722.2 924 763 910.1 806.9C892.7 854.9 854.9 892.7 806.9 910.1C763 924 722.2 924 640.6 924L383.4 924C301.8 924 261 924 217.1 910.1C169.1 892.7 131.3 854.9 113.9 806.9C100 763 100 722.2 100 640.6L100 383.4C100 301.8 100 261 113.9 217.1C131.3 169.1 169.1 131.3 217.1 113.9C261 100 301.8 100 383.4 100L640.6 100C722.2 100 763 100 806.9 113.9C854.9 131.3 892.7 169.1 910.1 217.1C924 261 924 301.8 924 383.4Z"/>
+    <clipPath id="inside"><use href="#shape"/></clipPath>
+  </defs>
+  <use href="#shape" fill="url(#base)" filter="url(#shadow)"/>
+  <use href="#shape" fill="none" stroke="url(#edge)" stroke-width="6" clip-path="url(#inside)"/>
+  <rect x="242" y="242" width="160" height="160" rx="36" fill="#fff" fill-opacity=".09"/>
+  <rect x="432" y="242" width="160" height="160" rx="36" fill="#fff" fill-opacity=".09"/>
+  <rect x="622" y="242" width="160" height="160" rx="36" fill="#ffce96"/>
+  <rect x="242" y="432" width="160" height="160" rx="36" fill="#fff" fill-opacity=".09"/>
+  <rect x="432" y="432" width="160" height="160" rx="36" fill="#e5742f"/>
+  <rect x="622" y="432" width="160" height="160" rx="36" fill="#f68e48"/>
+  <rect x="242" y="622" width="160" height="160" rx="36" fill="#a24819"/>
+  <rect x="432" y="622" width="160" height="160" rx="36" fill="#cb5c24"/>
+  <rect x="622" y="622" width="160" height="160" rx="36" fill="#e5742f"/>
+</svg>

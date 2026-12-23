@@ -1,16 +1,19 @@
 # agent-stats
 
-Monthly usage statistics for Claude Code and OpenCode on macOS: token usage, active hours, sessions and estimated cost, overall and per project.
+A Mac app that shows monthly usage statistics for Claude Code and OpenCode: token usage, active hours, sessions and estimated cost, overall and per project.
 
 Claude Code deletes its transcripts after a while. agent-stats keeps the monthly totals, so your history can go back for years. It stores no conversation text and sends nothing over the network.
 
 ## Install
 
-You need [Rust](https://rustup.rs). In this folder, run:
+You need macOS 14.5 or later and [Rust](https://rustup.rs) 1.89 or later. In this folder, run:
 
 ```sh
 cargo install --locked --path .
+agent-stats install-app
 ```
+
+The second command puts **Agent Stats** in your Applications folder. The app is made on your own Mac, so macOS opens it without an Apple signature. To update it later, quit the app and run both commands again.
 
 **If you use Claude Code, check how long it keeps your transcripts.** It deletes them after 30 days unless you change that. In a month with 31 days, the first day is then gone before the month is complete. To prevent that, add this to `~/.claude/settings.json`:
 
@@ -18,27 +21,32 @@ cargo install --locked --path .
 "cleanupPeriodDays": 60
 ```
 
-The report shows a warning while the limit is below 45 days.
+The app shows a warning while the limit is below 45 days.
 
-## Open the report
+## Open the app
 
-Run this in the terminal, from any folder:
+Open **Agent Stats** from your Applications folder or with Spotlight. Or run this in the terminal, from any folder:
 
 ```sh
 agent-stats
 ```
 
-It updates your history first, then opens the report in your browser. At the top are your totals across all months. Click one of them to choose what the grid below shows: a row for every project, a column for every month, and a stronger orange where you used more. Click a month to see its numbers. The report starts with all agents together, and a switch shows only one of them.
+The app shows the numbers from the last update right away and then updates them. It updates again when you press ⌘R, or when you come back to it after more than a minute.
+
+At the top are your totals across all months. Click one of them to choose what the grid below shows: a row for every project, a column for every month, and a stronger orange where you used more. Click a month to see its numbers, or point at a cell to see just that one. The app starts with all agents together, and the switch in the title bar shows only one of them.
+
+If you have projects in your Desktop, Documents or Downloads folder, macOS may ask whether Agent Stats can access it. The app only looks up which git repository each project belongs to. Without access, a new project there counts as a folder and not as a repository.
 
 ## Other commands
 
 | Command | What it does |
 |---|---|
-| `agent-stats update` | Updates the history and the report without opening it |
+| `agent-stats install-app` | Puts the app in your Applications folder. To use another folder, add it to the command. |
+| `agent-stats update` | Updates the history without opening the app |
 | `agent-stats daily on` | Updates every day in the background |
 | `agent-stats daily off` | Stops the background updates |
 
-Usage can only be counted while its transcripts exist, so turn on the daily update or run `agent-stats` every week or two.
+Usage can only be counted while its transcripts exist, so turn on the daily update or open the app every week or two.
 
 ## What the numbers mean
 
@@ -55,12 +63,14 @@ The exact definitions are in [GLOSSARY.md](GLOSSARY.md).
 agent-stats reads `~/.claude/projects` and `~/.local/share/opencode/opencode.db`, and never changes them. It writes these files:
 
 - **History:** `~/Library/Application Support/agent-stats/history.json`. It is the only record of months whose transcripts are gone, so include it in your backups. The version before the last change is kept beside it as `history.previous.json`.
-- **Report:** `~/Library/Caches/agent-stats/report.html`
+- **Last update:** `~/Library/Caches/agent-stats/report.json`. The app shows it until it has newer numbers.
 - **Errors from the daily update:** `~/Library/Logs/agent-stats.log`
+
+macOS also remembers the size of the window and keeps a cache for the app, both under the name `agent-stats.app`.
 
 ## Add or change a price
 
-OpenCode records its own prices. Those for Claude Code are in `src/prices.rs`, and the report names every model that has none. Install again after a change. Months whose transcripts still exist are then recalculated.
+OpenCode records its own prices. Those for Claude Code are in `src/prices.rs`, and the app names every model that has none. After a change, run both [install](#install) commands again. Months whose transcripts still exist are then recalculated.
 
 ## Remove
 
@@ -69,7 +79,7 @@ agent-stats daily off
 cargo uninstall agent-stats
 ```
 
-Your history stays until you delete `~/Library/Application Support/agent-stats`.
+Then move Agent Stats from your Applications folder to the Trash. Your history stays until you delete `~/Library/Application Support/agent-stats`.
 
 ## Credits
 

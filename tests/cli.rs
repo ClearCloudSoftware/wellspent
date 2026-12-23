@@ -20,6 +20,11 @@ fn update(home: &Path) -> Output {
     Command::new(env!("CARGO_BIN_EXE_agent-stats")).arg("update").env("HOME", home).output().unwrap()
 }
 
+/// The statistics the app shows, as the last update left them.
+fn report(home: &Path) -> String {
+    fs::read_to_string(home.join("Library/Caches/agent-stats/report.json")).unwrap()
+}
+
 #[test]
 fn history_outlives_the_transcripts() {
     let home = home("outlives");
@@ -35,8 +40,7 @@ fn history_outlives_the_transcripts() {
     };
     assert_eq!(months(&fs::read_to_string(&history).unwrap()), months(&before));
 
-    let page = fs::read_to_string(home.join("Library/Caches/agent-stats/report.html")).unwrap();
-    assert!(page.contains("/nowhere/app"));
+    assert!(report(&home).contains("/nowhere/app"));
 }
 
 /// Adds an OpenCode database with one reply, a minute after the one in Claude Code.
@@ -59,18 +63,17 @@ fn a_problem_with_one_agent_does_not_stop_the_others() {
     let home = home("problem");
     let database = add_opencode(&home);
     let history = || fs::read_to_string(home.join("Library/Application Support/agent-stats/history.json")).unwrap();
-    let page = || fs::read_to_string(home.join("Library/Caches/agent-stats/report.html")).unwrap();
     let output = update(&home);
     assert!(output.status.success() && output.stderr.is_empty(), "{output:?}");
     let before = history();
     assert!(before.contains("claude-code") && before.contains("\"cost\": 0.5"), "{before}");
-    assert!(page().contains("All agents") && page().contains("\"cost\":20.5"));
+    assert!(report(&home).contains("All agents") && report(&home).contains("\"cost\":20.5"));
 
     fs::write(database, "not a database, but long enough to look like a file that might be one").unwrap();
     let output = update(&home);
     assert!(output.status.success());
     assert!(String::from_utf8_lossy(&output.stderr).contains("OpenCode could not be read"));
-    assert!(page().contains("OpenCode could not be read"));
+    assert!(report(&home).contains("OpenCode could not be read"));
     assert_eq!(history(), before);
 }
 
@@ -97,17 +100,17 @@ fn a_damaged_history_is_reported_and_left_alone() {
     assert_eq!(fs::read_to_string(&history).unwrap(), "not json");
 }
 
-/// Runs the report's own script without a browser. Returns the page it builds after the given choices.
-fn shown(home: &Path, choices: &str) -> String {
-    let report = fs::read_to_string(home.join("Library/Caches/agent-stats/report.html")).unwrap();
-    let script = report.split_once("<script>").unwrap().1.split_once("</script>").unwrap().0;
-    let browser = "const parts = {}, document = {
-        getElementById: (id) => parts[id] ??= { querySelector: () => ({}) }, addEventListener() {} };";
-    let ask = format!("Object.assign(state, {choices}); draw(); Object.values(parts).map((p) => p.innerHTML).join('')");
-    let output = Command::new("/usr/bin/osascript")
-        .args(["-l", "JavaScript", "-e", &format!("{browser}\n{script}\n{ask}")])
-        .output()
-        .unwrap();
+/// Shows the last update in the app's page, but without a window, and then runs a script. Returns the page.
+fn shown(home: &Path, script: &str) -> String {
+    let page = include_str!("../src/report.html").split_once("<script>").unwrap().1.split_once("</script>").unwrap().0;
+    let window = "const parts = {}, document = {
+        getElementById: (id) => parts[id] ??= { querySelector: () => ({}), querySelectorAll: () => [] },
+        addEventListener() {} };";
+    let script = format!(
+        "{window}\n{page}\nshow({});\n{script};\nObject.values(parts).map((p) => p.innerHTML).join('')",
+        report(home)
+    );
+    let output = Command::new("/usr/bin/osascript").args(["-l", "JavaScript", "-e", &script]).output().unwrap();
     assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
     String::from_utf8(output.stdout).unwrap()
 }
@@ -123,7 +126,7 @@ fn the_report_adds_up_and_reaches_old_months() {
     add_opencode(&home);
     assert!(update(&home).status.success());
 
-    let page = shown(&home, "{}");
+    let page = shown(&home, "");
     assert!(page.contains("<strong>$241</strong>") && page.contains("March 2025, $220"), "{page}");
     assert!(
         page.contains("4 other projects") && !page.contains(">0</div>"),
@@ -131,6 +134,57 @@ fn the_report_adds_up_and_reaches_old_months() {
     );
     assert!(page.contains("&#60;u&#62;1") && !page.contains("<u>"), "{page}");
 
-    let page = shown(&home, "{ view: '2', month: '2026-11', measure: 'tokens' }");
+    let page = shown(&home, "Object.assign(state, { view: '2', month: '2026-11', measure: 'tokens' }); draw()");
     assert!(page.contains("<b>7</b> tokens") && page.contains("March 2025, 0"), "{page}");
+}
+
+#[test]
+fn new_numbers_keep_what_was_chosen() {
+    let home = home("chosen");
+    assert!(update(&home).status.success());
+    let next = "show({ ...data, month: '2031-02', updated: 'later' })";
+    assert!(shown(&home, next).contains("February <span>so far"), "the current month moves along");
+    let page = shown(&home, &format!("state.month = '2026-11'; {next}"));
+    assert!(page.contains("November <span>2026"), "{page}");
+    let page = shown(&home, "tell('it <b>failed')");
+    assert!(page.contains("It &#60;b&#62;failed") && page.contains("<strong>$20</strong>"), "{page}");
+}
+
+#[test]
+fn updates_at_the_same_time_do_not_disturb_each_other() {
+    let home = home("together");
+    for _ in 0..5 {
+        let _ = fs::remove_file(home.join("Library/Application Support/agent-stats/history.json"));
+        let mut program = Command::new(env!("CARGO_BIN_EXE_agent-stats"));
+        program.arg("update").env("HOME", &home);
+        let running: Vec<_> = (0..8).map(|_| program.spawn().unwrap()).collect();
+        let results: Vec<_> = running.into_iter().map(|mut each| each.wait().unwrap().success()).collect();
+        assert_eq!(results, [true; 8]);
+    }
+}
+
+#[test]
+fn the_app_can_be_installed_again_but_never_replaces_another_one() {
+    let folder = home("install");
+    let app = folder.join("Agent Stats.app");
+    let install_in = |folder: &Path| {
+        Command::new(env!("CARGO_BIN_EXE_agent-stats")).arg("install-app").arg(folder).output().unwrap()
+    };
+    let install = || install_in(&folder);
+    let works = |program: &Path, args: &[&str]| Command::new(program).args(args).output().unwrap().status.success();
+    let (info, app_path) = (app.join("Contents/Info.plist"), app.to_str().unwrap());
+    for _ in 0..2 {
+        let output = install();
+        assert!(output.status.success(), "{output:?}");
+        assert!(works(Path::new("/usr/bin/plutil"), &["-lint", info.to_str().unwrap()]));
+        assert!(works(Path::new("/usr/bin/codesign"), &["--verify", "--strict", app_path]));
+        assert!(works(&app.join("Contents/MacOS/agent-stats"), &["help"]));
+        assert!(fs::read(app.join("Contents/Resources/AppIcon.icns")).unwrap().starts_with(b"icns"));
+    }
+    fs::write(&info, "another app").unwrap();
+    assert!(!install().status.success());
+    assert_eq!(fs::read_to_string(&info).unwrap(), "another app");
+    let output = install_in(&info);
+    assert!(String::from_utf8_lossy(&output.stderr).contains("cannot write to"), "{output:?}");
+    fs::remove_dir_all(&folder).unwrap(); // macOS would list it as a second Agent Stats.
 }
