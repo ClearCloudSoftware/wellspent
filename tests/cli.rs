@@ -17,18 +17,18 @@ fn home(name: &str) -> PathBuf {
 }
 
 fn update(home: &Path) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_agent-stats")).arg("update").env("HOME", home).output().unwrap()
+    Command::new(env!("CARGO_BIN_EXE_wellspent")).arg("update").env("HOME", home).output().unwrap()
 }
 
 /// The statistics the app shows, as the last update left them.
 fn report(home: &Path) -> String {
-    fs::read_to_string(home.join("Library/Caches/agent-stats/report.json")).unwrap()
+    fs::read_to_string(home.join("Library/Caches/wellspent/report.json")).unwrap()
 }
 
 #[test]
 fn history_outlives_the_transcripts() {
     let home = home("outlives");
-    let history = home.join("Library/Application Support/agent-stats/history.json");
+    let history = home.join("Library/Application Support/wellspent/history.json");
     assert!(update(&home).status.success());
     let before = fs::read_to_string(&history).unwrap();
     assert!(before.contains("/nowhere/app") && before.contains("\"cost\": 20.0"), "{before}");
@@ -62,7 +62,7 @@ fn add_opencode(home: &Path) -> PathBuf {
 fn a_problem_with_one_agent_does_not_stop_the_others() {
     let home = home("problem");
     let database = add_opencode(&home);
-    let history = || fs::read_to_string(home.join("Library/Application Support/agent-stats/history.json")).unwrap();
+    let history = || fs::read_to_string(home.join("Library/Application Support/wellspent/history.json")).unwrap();
     let output = update(&home);
     assert!(output.status.success() && output.stderr.is_empty(), "{output:?}");
     let before = history();
@@ -91,7 +91,7 @@ fn works_with_opencode_alone_and_says_when_there_is_nothing() {
 #[test]
 fn a_damaged_history_is_reported_and_left_alone() {
     let home = home("damaged");
-    let history = home.join("Library/Application Support/agent-stats/history.json");
+    let history = home.join("Library/Application Support/wellspent/history.json");
     fs::create_dir_all(history.parent().unwrap()).unwrap();
     fs::write(&history, "not json").unwrap();
     let output = update(&home);
@@ -154,8 +154,8 @@ fn new_numbers_keep_what_was_chosen() {
 fn updates_at_the_same_time_do_not_disturb_each_other() {
     let home = home("together");
     for _ in 0..5 {
-        let _ = fs::remove_file(home.join("Library/Application Support/agent-stats/history.json"));
-        let mut program = Command::new(env!("CARGO_BIN_EXE_agent-stats"));
+        let _ = fs::remove_file(home.join("Library/Application Support/wellspent/history.json"));
+        let mut program = Command::new(env!("CARGO_BIN_EXE_wellspent"));
         program.arg("update").env("HOME", &home);
         let running: Vec<_> = (0..8).map(|_| program.spawn().unwrap()).collect();
         let results: Vec<_> = running.into_iter().map(|mut each| each.wait().unwrap().success()).collect();
@@ -166,10 +166,9 @@ fn updates_at_the_same_time_do_not_disturb_each_other() {
 #[test]
 fn the_app_can_be_installed_again_but_never_replaces_another_one() {
     let folder = home("install");
-    let app = folder.join("Agent Stats.app");
-    let install_in = |folder: &Path| {
-        Command::new(env!("CARGO_BIN_EXE_agent-stats")).arg("install-app").arg(folder).output().unwrap()
-    };
+    let app = folder.join("Wellspent.app");
+    let install_in =
+        |folder: &Path| Command::new(env!("CARGO_BIN_EXE_wellspent")).arg("install-app").arg(folder).output().unwrap();
     let install = || install_in(&folder);
     let works = |program: &Path, args: &[&str]| Command::new(program).args(args).output().unwrap().status.success();
     let (info, app_path) = (app.join("Contents/Info.plist"), app.to_str().unwrap());
@@ -178,7 +177,7 @@ fn the_app_can_be_installed_again_but_never_replaces_another_one() {
         assert!(output.status.success(), "{output:?}");
         assert!(works(Path::new("/usr/bin/plutil"), &["-lint", info.to_str().unwrap()]));
         assert!(works(Path::new("/usr/bin/codesign"), &["--verify", "--strict", app_path]));
-        assert!(works(&app.join("Contents/MacOS/agent-stats"), &["help"]));
+        assert!(works(&app.join("Contents/MacOS/wellspent"), &["help"]));
         assert!(fs::read(app.join("Contents/Resources/AppIcon.icns")).unwrap().starts_with(b"icns"));
     }
     fs::write(&info, "another app").unwrap();
@@ -186,5 +185,5 @@ fn the_app_can_be_installed_again_but_never_replaces_another_one() {
     assert_eq!(fs::read_to_string(&info).unwrap(), "another app");
     let output = install_in(&info);
     assert!(String::from_utf8_lossy(&output.stderr).contains("cannot write to"), "{output:?}");
-    fs::remove_dir_all(&folder).unwrap(); // macOS would list it as a second Agent Stats.
+    fs::remove_dir_all(&folder).unwrap(); // macOS would list it as a second Wellspent.
 }

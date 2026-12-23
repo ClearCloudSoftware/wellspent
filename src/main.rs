@@ -24,28 +24,28 @@ type Result<T> = std::result::Result<T, Box<dyn Error>>;
 type Reader = fn(&Path) -> Result<Option<Found>>;
 
 const USAGE: &str = "\
-agent-stats              open the app
-agent-stats install-app  put the app in your Applications folder
-agent-stats update       update the history without opening the app
-agent-stats daily on     update every day in the background
-agent-stats daily off    stop updating in the background";
+wellspent              open the app
+wellspent install-app  put the app in your Applications folder
+wellspent update       update the history without opening the app
+wellspent daily on     update every day in the background
+wellspent daily off    stop updating in the background";
 
 /// The statistics from the last update, below the home folder. The app shows them until it has newer ones.
-const REPORT: &str = "Library/Caches/agent-stats/report.json";
+const REPORT: &str = "Library/Caches/wellspent/report.json";
 
 /// What each agent is called in the history and in the report, and what reads its sessions.
 const AGENTS: [(&str, &str, Reader); 2] =
     [("claude-code", "Claude Code", claude_code::read), ("opencode", "OpenCode", opencode::read)];
 
 /// The name of the background job.
-const JOB: &str = "agent-stats.daily";
+const JOB: &str = "wellspent.daily";
 
 fn main() -> ExitCode {
     let args: Vec<String> = env::args().skip(1).collect();
     let result = match args.iter().map(String::as_str).collect::<Vec<_>>()[..] {
         [] if app::is_running() => app::open(),
         [] => run("open", &["-b", app::ID])
-            .map_err(|_| "the app did not open. If it is not installed yet, run: agent-stats install-app".into()),
+            .map_err(|_| "the app did not open. If it is not installed yet, run: wellspent install-app".into()),
         ["install-app"] => app::install(Path::new("/Applications")),
         ["install-app", folder] => app::install(Path::new(folder)),
         ["update"] => update().map(drop),
@@ -60,7 +60,7 @@ fn main() -> ExitCode {
     match result {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
-            eprintln!("agent-stats: {error}");
+            eprintln!("wellspent: {error}");
             ExitCode::FAILURE
         }
     }
@@ -79,7 +79,7 @@ fn last_update() -> Option<Value> {
 fn update() -> Result<Value> {
     let home = home()?;
     let zone = TimeZone::system();
-    let folder = home.join("Library/Application Support/agent-stats");
+    let folder = home.join("Library/Application Support/wellspent");
     fs::create_dir_all(&folder)?;
     // The app and the daily update can run at the same time. This lock ends with the function.
     let lock = File::open(&folder)?;
@@ -111,7 +111,7 @@ fn update() -> Result<Value> {
         }
     }
     history.merge_hours(all.summarize(&history.folders, &zone));
-    problems.iter().for_each(|problem| eprintln!("agent-stats: {problem}"));
+    problems.iter().for_each(|problem| eprintln!("wellspent: {problem}"));
 
     let mut views = Vec::new();
     for (key, name, _) in AGENTS {
@@ -163,7 +163,7 @@ fn daily(on: bool) -> Result<()> {
         return Ok(());
     }
     let xml = |path: PathBuf| path.to_string_lossy().replace('&', "&amp;").replace('<', "&lt;");
-    let (program, log) = (xml(env::current_exe()?), xml(home.join("Library/Logs/agent-stats.log")));
+    let (program, log) = (xml(env::current_exe()?), xml(home.join("Library/Logs/wellspent.log")));
     fs::create_dir_all(home.join("Library/LaunchAgents"))?;
     fs::write(
         &job,
@@ -183,7 +183,7 @@ fn daily(on: bool) -> Result<()> {
         ),
     )?;
     run("launchctl", &["bootstrap", &user, &job.to_string_lossy()])?;
-    println!("agent-stats now updates every day at noon, or when your Mac next wakes up after that.");
+    println!("Wellspent now updates every day at noon, or when your Mac next wakes up after that.");
     Ok(())
 }
 

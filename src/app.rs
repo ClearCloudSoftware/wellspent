@@ -31,7 +31,7 @@ use std::{
 };
 
 /// What macOS knows the app by.
-pub const ID: &str = "agent-stats.app";
+pub const ID: &str = "wellspent.app";
 
 /// Coming back to the app updates the numbers if they are older than this.
 const FRESH: Duration = Duration::from_secs(60);
@@ -169,7 +169,7 @@ impl App {
         // SAFETY: a web view without special settings.
         let page = unsafe { WKWebView::new(mtm) };
         page.unregisterDraggedTypes(); // A dropped file would replace the page.
-        window.setTitle(ns_string!("Agent Stats"));
+        window.setTitle(ns_string!("Wellspent"));
         window.setContentMinSize(NSSize::new(640.0, 480.0));
         window.setContentView(Some(&page));
         window.setToolbarStyle(NSWindowToolbarStyle::Unified);
@@ -315,13 +315,13 @@ fn add_menus(system: &NSApplication) {
         menu
     };
     let own = add(
-        "Agent Stats",
+        "Wellspent",
         &[
-            ("About Agent Stats", "", sel!(orderFrontStandardAboutPanel:)),
-            ("Hide Agent Stats", "h", sel!(hide:)),
+            ("About Wellspent", "", sel!(orderFrontStandardAboutPanel:)),
+            ("Hide Wellspent", "h", sel!(hide:)),
             ("Hide Others", "⌥h", sel!(hideOtherApplications:)),
             ("Show All", "", sel!(unhideAllApplications:)),
-            ("Quit Agent Stats", "q", sel!(terminate:)),
+            ("Quit Wellspent", "q", sel!(terminate:)),
         ],
     );
     own.insertItem_atIndex(&NSMenuItem::separatorItem(mtm), 4);
@@ -336,19 +336,19 @@ fn add_menus(system: &NSApplication) {
 
 /// Puts the app in a folder. It is made here and not downloaded, so macOS opens it without an Apple signature.
 pub fn install(folder: &Path) -> Result<()> {
-    let app = folder.join("Agent Stats.app");
+    let app = folder.join("Wellspent.app");
     let is_ours = || fs::read_to_string(app.join("Contents/Info.plist")).is_ok_and(|info| info.contains(ID));
     if app.exists() && !is_ours() {
         return Err(format!("{} is another app, so it was left alone", app.display()).into());
     }
-    let new = folder.join(".agent-stats-new");
+    let new = folder.join(".wellspent-new");
     let _ = fs::remove_dir_all(&new);
     fs::create_dir_all(new.join("Contents/MacOS"))
         .map_err(|error| format!("cannot write to {}: {error}", folder.display()))?;
     fs::create_dir_all(new.join("Contents/Resources"))?;
     fs::write(new.join("Contents/Info.plist"), info())?;
     fs::write(new.join("Contents/Resources/AppIcon.icns"), include_bytes!("../assets/AppIcon.icns"))?;
-    fs::copy(env::current_exe()?, new.join("Contents/MacOS/agent-stats"))?;
+    fs::copy(env::current_exe()?, new.join("Contents/MacOS/wellspent"))?;
     let signed = Command::new("codesign").args(["--force", "--sign", "-"]).arg(&new).output()?;
     if !signed.status.success() {
         return Err(format!("codesign failed: {}", String::from_utf8_lossy(&signed.stderr)).into());
@@ -357,22 +357,22 @@ pub fn install(folder: &Path) -> Result<()> {
         fs::remove_dir_all(&app)?;
     }
     fs::rename(new, &app)?;
-    println!("Agent Stats is now in {}.", folder.display());
+    println!("Wellspent is now in {}.", folder.display());
     Ok(())
 }
 
 /// Describes the app to macOS.
 fn info() -> String {
     let version = env!("CARGO_PKG_VERSION");
-    let reason = "Some of your projects are in this folder. Agent Stats checks which git repository they belong to.";
+    let reason = "Some of your projects are in this folder. Wellspent checks which git repository they belong to.";
     format!(
         r#"<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
   <key>CFBundleIdentifier</key><string>{ID}</string>
-  <key>CFBundleName</key><string>Agent Stats</string>
-  <key>CFBundleExecutable</key><string>agent-stats</string>
+  <key>CFBundleName</key><string>Wellspent</string>
+  <key>CFBundleExecutable</key><string>wellspent</string>
   <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>{version}</string>

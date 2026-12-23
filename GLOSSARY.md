@@ -1,4 +1,4 @@
-# Agent Stats
+# Wellspent
 
 Long-term usage statistics for coding agents: how much was used, for how long, at what estimated cost, and on which projects.
 
