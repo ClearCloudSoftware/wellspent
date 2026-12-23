@@ -8,14 +8,16 @@ Claude Code deletes its transcripts after a while. Wellspent keeps the monthly t
 
 ## Install
 
-You need macOS 14.5 or later and [Rust](https://rustup.rs) 1.89 or later. In this folder, run:
+You need macOS 14.5 or later and [Rust](https://rustup.rs) 1.89 or later. Run this in the terminal:
 
 ```sh
+git clone https://github.com/ClearCloudSoftware/wellspent.git
+cd wellspent
 cargo install --locked --path .
 wellspent install-app
 ```
 
-The second command puts **Wellspent** in your Applications folder. The app is made on your own Mac, so macOS opens it without an Apple signature. To update it later, quit the app and run both commands again.
+The last command puts **Wellspent** in your Applications folder. The app is made on your own Mac, so macOS opens it without an Apple signature. To update it later, quit the app, run `git pull` in the `wellspent` folder, and then run the last two commands again.
 
 **If you use Claude Code, check how long it keeps your transcripts.** It deletes them after 30 days unless you change that. In a month with 31 days, the first day is then gone before the month is complete. To prevent that, add this to `~/.claude/settings.json`:
 
@@ -72,7 +74,7 @@ macOS also remembers the size of the window and keeps a cache for the app, both 
 
 ## Add or change a price
 
-OpenCode records its own prices. Those for Claude Code are in `src/prices.rs`, and the app names every model that has none. After a change, run both [install](#install) commands again. Months whose transcripts still exist are then recalculated.
+OpenCode records its own prices. Those for Claude Code are in `src/prices.rs`, and the app names every model that has none. After a change, run the last two [install](#install) commands again. Months whose transcripts still exist are then recalculated.
 
 ## Remove
 
@@ -83,6 +85,6 @@ cargo uninstall wellspent
 
 Then move Wellspent from your Applications folder to the Trash. Your history stays until you delete `~/Library/Application Support/wellspent`.
 
-## Credits
+## License
 
-Icons by [Lucide](https://lucide.dev), ISC license.
+Wellspent is licensed under the [Apache License 2.0](LICENSE). The icons are from [Lucide](https://lucide.dev), and their licenses are in [NOTICE](NOTICE).
