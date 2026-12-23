@@ -179,6 +179,8 @@ fn the_app_can_be_installed_again_but_never_replaces_another_one() {
         assert!(works(Path::new("/usr/bin/codesign"), &["--verify", "--strict", app_path]));
         assert!(works(&app.join("Contents/MacOS/wellspent"), &["help"]));
         assert!(fs::read(app.join("Contents/Resources/AppIcon.icns")).unwrap().starts_with(b"icns"));
+        let text = |name: &str| fs::read_to_string(app.join("Contents/Resources").join(name)).unwrap();
+        assert!(text("LICENSE").contains("Apache License") && text("NOTICE").contains("Lucide"));
     }
     fs::write(&info, "another app").unwrap();
     assert!(!install().status.success());

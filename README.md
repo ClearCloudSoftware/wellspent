@@ -15,16 +15,13 @@ Claude Code deletes its transcripts after a while. Wellspent keeps the monthly t
 
 ## Install
 
-You need macOS 14.5 or later and [Rust](https://rustup.rs) 1.89 or later. Run this in the terminal:
+You need macOS 14.5 or later, on Apple silicon or Intel.
 
-```sh
-git clone https://github.com/ClearCloudSoftware/wellspent.git
-cd wellspent
-cargo install --locked --path .
-wellspent install-app
-```
+1. Download the disk image (`.dmg`) from the [latest release](https://github.com/ClearCloudSoftware/wellspent/releases/latest), open it, and drag **Wellspent** to Applications.
+2. Open Wellspent. macOS blocks it the first time, because it isn't registered with Apple. Click **Done**.
+3. Open **System Settings > Privacy & Security**, scroll down to **Security**, and click **Open Anyway**. macOS asks for your password and remembers the choice.
 
-The last command puts **Wellspent** in your Applications folder. The app is made on your own Mac, so macOS opens it without an Apple signature. To update it later, quit the app, run `git pull` in the `wellspent` folder, and then run the last two commands again.
+To update it later, quit the app and do the same with the newer version.
 
 **If you use Claude Code, check how long it keeps your transcripts.** It deletes them after 30 days unless you change that. In a month with 31 days, the first day is then gone before the month is complete. To prevent that, add this to `~/.claude/settings.json`:
 
@@ -34,9 +31,22 @@ The last command puts **Wellspent** in your Applications folder. The app is made
 
 The app shows a warning while the limit is below 45 days.
 
+### Build it yourself
+
+With [Rust](https://rustup.rs) 1.89 or later, you can make the app on your own Mac. macOS then opens it without a warning.
+
+```sh
+git clone https://github.com/ClearCloudSoftware/wellspent.git
+cd wellspent
+cargo install --locked --path .
+wellspent install-app
+```
+
+The last command puts Wellspent in your Applications folder. To update it later, quit the app, run `git pull` in the `wellspent` folder, and then run the last two commands again.
+
 ## Open the app
 
-Open **Wellspent** from your Applications folder or with Spotlight. Or run this in the terminal, from any folder:
+Open **Wellspent** from your Applications folder or with Spotlight. If you built it yourself, you can also run this in the terminal, from any folder:
 
 ```sh
 wellspent
@@ -49,6 +59,8 @@ At the top are your totals across all months. Click one of them to choose what t
 If you have projects in your Desktop, Documents or Downloads folder, macOS may ask whether Wellspent can access it. The app only looks up which git repository each project belongs to. Without access, a new project there counts as a folder and not as a repository.
 
 ## Other commands
+
+If you downloaded the app, write `/Applications/Wellspent.app/Contents/MacOS/wellspent` instead of `wellspent`.
 
 | Command | What it does |
 |---|---|
@@ -81,16 +93,11 @@ macOS also remembers the size of the window and keeps a cache for the app, both 
 
 ## Add or change a price
 
-OpenCode records its own prices. Those for Claude Code are in `src/prices.rs`, and the app names every model that has none. After a change, run the last two [install](#install) commands again. Months whose transcripts still exist are then recalculated.
+OpenCode records its own prices. Those for Claude Code are in `src/prices.rs`, and the app names every model that has none. After a change, run the last two commands under [Build it yourself](#build-it-yourself) again. Months whose transcripts still exist are then recalculated.
 
 ## Remove
 
-```sh
-wellspent daily off
-cargo uninstall wellspent
-```
-
-Then move Wellspent from your Applications folder to the Trash. Your history stays until you delete `~/Library/Application Support/wellspent`.
+If you turned on the daily update, turn it off first with `wellspent daily off`. Then move Wellspent from your Applications folder to the Trash. If you built it yourself, also run `cargo uninstall wellspent`. Your history stays until you delete `~/Library/Application Support/wellspent`.
 
 ## License
 

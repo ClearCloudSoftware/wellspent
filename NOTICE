@@ -43,3 +43,11 @@ https://feathericons.com:
   LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
   SOFTWARE.
+
+The app also contains these Rust libraries, under the same MIT License:
+
+- block2, objc2, objc2-encode and objc2-foundation, https://github.com/madsmtm/objc2
+  Copyright 2026 Mads Marquart
+- zmij, https://github.com/dtolnay/zmij
+
+Its other libraries are used under the Apache License 2.0 or the Unlicense.

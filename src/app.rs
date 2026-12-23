@@ -348,6 +348,8 @@ pub fn install(folder: &Path) -> Result<()> {
     fs::create_dir_all(new.join("Contents/Resources"))?;
     fs::write(new.join("Contents/Info.plist"), info())?;
     fs::write(new.join("Contents/Resources/AppIcon.icns"), include_bytes!("../assets/AppIcon.icns"))?;
+    fs::write(new.join("Contents/Resources/LICENSE"), include_str!("../LICENSE"))?;
+    fs::write(new.join("Contents/Resources/NOTICE"), include_str!("../NOTICE"))?;
     fs::copy(env::current_exe()?, new.join("Contents/MacOS/wellspent"))?;
     let signed = Command::new("codesign").args(["--force", "--sign", "-"]).arg(&new).output()?;
     if !signed.status.success() {
